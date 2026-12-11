@@ -86,10 +86,24 @@ def update_ticket(
 ) -> dict[str, Any] | None:
     """Update status and/or priority for a ticket in SQLite.
 
-    Student TODO:
-    1. Call `get_ticket(db_path, ticket_id)`. If it is `None`, return `None`.
-    2. Keep the existing `status` or `priority` whenever the new argument is `None`.
-    3. Run a parameterized `UPDATE tickets SET status = ?, priority = ? WHERE id = ?`
-       query, commit, and return the updated row as a `dict`.
+    Returns the updated ticket dict, or None if the ticket ID does not exist.
     """
-    raise NotImplementedError("TODO: implement update_ticket")
+    existing = get_ticket(db_path, ticket_id)
+    if existing is None:
+        return None
+
+    new_status = status if status is not None else existing["status"]
+    new_priority = priority if priority is not None else existing["priority"]
+
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE tickets
+            SET status = ?, priority = ?
+            WHERE id = ?
+            """,
+            (new_status, new_priority, ticket_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+    return dict(row) if row is not None else None
