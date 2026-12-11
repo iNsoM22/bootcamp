@@ -1,50 +1,82 @@
-# Mini Task/Ticket Tracker (Class 5 Starter Repo)
+# Mini Task/Ticket Tracker
 
-Starter repository for Module 1 Class 5 (TA-led Integration Sprint).
+A full-stack Mini Task/Ticket Tracker built with **FastAPI**, **SQLite**, **Pydantic**, **Streamlit**, and **pytest**.
 
-## Setup (from inside `08_class5_starter_repo/`)
+## Features
 
-*(Tip: if you already activated `week1/day2/.venv`, you can reuse it via `source ../.venv/bin/activate` on macOS/Linux or `source ../.venv/Scripts/activate` on Windows Git Bash, or create a standalone `.venv` below.)*
+- **FastAPI + SQLite API** (`app/main.py`, `app/db.py`)
+  - `GET /health` — returns `{"status": "ok"}`
+  - `POST /tickets` — validates input and creates a ticket in SQLite (HTTP `201`)
+  - `GET /tickets` — lists all saved tickets newest-first
+  - `PATCH /tickets/{ticket_id}` — updates `status` and/or `priority` using parameterized SQL, returning HTTP `404` if the ticket does not exist
+- **Pydantic Validation** (`app/schemas.py`)
+  - Rejects empty/blank `title` values and invalid `priority` (`low`, `medium`, `high`) or `status` (`open`, `in_progress`, `done`) values with HTTP `422`
+- **Streamlit UI** (`ui/streamlit_app.py`)
+  - Create new tickets, view all tickets, and update any ticket's status (`open` -> `in_progress` -> `done`) directly against the FastAPI backend
+- **Automated Tests** (`tests/test_tickets.py`)
+  - 8 `pytest` tests isolated with `tmp_path` so tests never touch your local `tickets.db`
 
-### Option A: Standard Python `venv` + `pip`
-```bash
-python -m venv .venv
-source .venv/bin/activate   # Windows Git Bash: source .venv/Scripts/activate | PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+## Project Structure
+
+```text
+mini-ticket-tracker/
+├── app/
+│   ├── __init__.py
+│   ├── db.py           # SQLite persistence layer (parameterized queries)
+│   ├── main.py         # FastAPI application and routes
+│   └── schemas.py      # Pydantic request/response models
+├── ui/
+│   └── streamlit_app.py  # Streamlit frontend
+├── tests/
+│   └── test_tickets.py   # pytest test suite
+├── .env.example
+├── .gitignore
+├── README.md
+└── requirements.txt
 ```
-Then create `.env` (in VS Code: create `.env` and copy the 2 lines from `.env.example`, or run `cp .env.example .env`).
 
-### Option B: `uv`
-```bash
-uv venv
-source .venv/bin/activate
-uv pip install -r requirements.txt
-```
+## Setup & Installation
 
-## Run the App (Two Terminals, activate `.venv` in both!)
-Start the FastAPI backend (Terminal 1):
-```bash
-uvicorn app.main:app --reload
-```
-*(Why `app.main:app`? Because `app/` has an `__init__.py` file, making it a Python package!)*  
-Open Swagger API docs at `http://127.0.0.1:8000/docs`.
+1. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   # PowerShell:
+   .venv\Scripts\Activate.ps1
+   # Windows Git Bash:
+   source .venv/Scripts/activate
+   # macOS/Linux:
+   source .venv/bin/activate
+   ```
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Create your local `.env` file from the example template (`.env` and `*.db` are git-ignored):
+   ```bash
+   cp .env.example .env
+   ```
 
-Start the Streamlit UI (Terminal 2 — remember to activate `.venv` first):
-```bash
-streamlit run ui/streamlit_app.py
-```
-- Browser UI: `http://localhost:8501`
-- Inspect `tickets.db`: install **SQLite Viewer** (`qwtel.sqlite-viewer`) in VS Code, or run `sqlite3 -header -column tickets.db "SELECT * FROM tickets;"`.
+## Run the API and UI
+
+Open **two terminals** with `.venv` activated in both:
+
+1. **Terminal 1 — FastAPI backend:**
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+   - API base URL: `http://127.0.0.1:8000`
+   - Interactive Swagger docs: `http://127.0.0.1:8000/docs`
+
+2. **Terminal 2 — Streamlit UI:**
+   ```bash
+   streamlit run ui/streamlit_app.py
+   ```
+   - Browser UI: `http://localhost:8501`
 
 ## Run Tests
+
 ```bash
 pytest -v
 ```
-Baseline out of the box: **2 passed, 3 skipped**.
 
-## Student TODO Checklist
-1. Implement `update_ticket()` in `app/db.py` using parameterized SQL (`?` placeholders).
-2. Implement `PATCH /tickets/{ticket_id}` in `app/main.py` (return HTTP `404` when the ticket ID does not exist).
-3. Add status update controls in `ui/streamlit_app.py` so users can update a ticket from Streamlit.
-4. Remove the `@pytest.mark.skip(...)` decorators in `tests/test_tickets.py` and make all 5 tests pass.
-5. Keep `.env`, `.venv/`, and `*.db` out of Git, and update this `README.md` with any stretch features you added.
+All 8 tests run against temporary SQLite databases created via pytest's `tmp_path` fixture and verify health checks, ticket creation/listing, partial `PATCH` updates, Pydantic `422` validation, and `404` handling.
