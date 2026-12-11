@@ -7,7 +7,6 @@ brand-new temporary SQLite file and never touches your real `tickets.db`.
 import sys
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 # Add the `08_class5_starter_repo/` folder to `sys.path` so `from app.main import create_app` works.
@@ -49,24 +48,51 @@ def test_create_and_list_ticket(tmp_path: Path) -> None:
     assert items[0]["id"] == created["id"]
 
 
-@pytest.mark.skip(reason="Student TODO: implement PATCH /tickets/{ticket_id} and unskip this test")
 def test_update_ticket_status(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     created = client.post("/tickets", json={"title": "Update me"}).json()
 
     resp = client.patch(f"/tickets/{created['id']}", json={"status": "done"})
     assert resp.status_code == 200
-    assert resp.json()["status"] == "done"
+    updated = resp.json()
+    assert updated["status"] == "done"
+    assert updated["priority"] == created["priority"]
 
 
-@pytest.mark.skip(reason="Student TODO: verify invalid priority returns HTTP 422 and unskip this test")
+def test_update_ticket_priority_preserves_status(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    created = client.post("/tickets", json={"title": "Change priority", "priority": "low"}).json()
+
+    resp = client.patch(f"/tickets/{created['id']}", json={"priority": "high"})
+    assert resp.status_code == 200
+    updated = resp.json()
+    assert updated["priority"] == "high"
+    assert updated["status"] == "open"
+
+
 def test_create_ticket_invalid_priority(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     resp = client.post("/tickets", json={"title": "Bad priority", "priority": "critical"})
     assert resp.status_code == 422
 
 
-@pytest.mark.skip(reason="Student TODO: implement 404 handling on PATCH and unskip this test")
+def test_create_ticket_empty_title(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    empty_resp = client.post("/tickets", json={"title": ""})
+    assert empty_resp.status_code == 422
+
+    blank_resp = client.post("/tickets", json={"title": "   "})
+    assert blank_resp.status_code == 422
+
+
+def test_update_ticket_invalid_status(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    created = client.post("/tickets", json={"title": "Validate status"}).json()
+
+    resp = client.patch(f"/tickets/{created['id']}", json={"status": "archived"})
+    assert resp.status_code == 422
+
+
 def test_update_missing_ticket_returns_404(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     resp = client.patch("/tickets/9999", json={"status": "done"})
