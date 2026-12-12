@@ -8,13 +8,13 @@ A full-stack Mini Task/Ticket Tracker built with **FastAPI**, **SQLite**, **Pyda
   - `GET /health` — returns `{"status": "ok"}`
   - `POST /tickets` — validates input and creates a ticket in SQLite (HTTP `201`)
   - `GET /tickets` — lists all saved tickets newest-first
-  - `PATCH /tickets/{ticket_id}` — updates `status` and/or `priority` using parameterized SQL, returning HTTP `404` if the ticket does not exist
+  - `PATCH /tickets/{ticket_id}` — updates `status` and/or `priority` using parameterized SQL, enforcing forward status transitions (`open` -> `in_progress`/`done`, `in_progress` -> `done`, `done` is final) and returning HTTP `404` if the ticket does not exist
 - **Pydantic Validation** (`app/schemas.py`)
-  - Rejects empty/blank `title` values and invalid `priority` (`low`, `medium`, `high`) or `status` (`open`, `in_progress`, `done`) values with HTTP `422`
+  - Rejects empty/blank `title` values, invalid `priority` (`low`, `medium`, `high`) or `status` (`open`, `in_progress`, `done`) values, and disallowed backward status transitions with HTTP `422`
 - **Streamlit UI** (`ui/streamlit_app.py`)
-  - Create new tickets, view all tickets, and update any ticket's status (`open` -> `in_progress` -> `done`) directly against the FastAPI backend
+  - Create new tickets, view all tickets, and advance any ticket's status along the valid lifecycle (`open` -> `in_progress`/`done`, `in_progress` -> `done`) directly against the FastAPI backend
 - **Automated Tests** (`tests/test_tickets.py`)
-  - 8 `pytest` tests isolated with `tmp_path` so tests never touch your local `tickets.db`
+  - 10 `pytest` tests isolated with `tmp_path` so tests never touch your local `tickets.db`
 
 ## Project Structure
 
@@ -79,4 +79,4 @@ Open **two terminals** with `.venv` activated in both:
 pytest -v
 ```
 
-All 8 tests run against temporary SQLite databases created via pytest's `tmp_path` fixture and verify health checks, ticket creation/listing, partial `PATCH` updates, Pydantic `422` validation, and `404` handling.
+All 10 tests run against temporary SQLite databases created via pytest's `tmp_path` fixture and verify health checks, ticket creation/listing, partial `PATCH` updates, ticket status lifecycle transitions, Pydantic `422` validation, and `404` handling.

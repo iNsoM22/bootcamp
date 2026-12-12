@@ -7,6 +7,12 @@ from pydantic import BaseModel, Field
 Priority = Literal["low", "medium", "high"]
 Status = Literal["open", "in_progress", "done"]
 
+ALLOWED_STATUS_TRANSITIONS: dict[Status, tuple[Status, ...]] = {
+    "open": ("in_progress", "done"),
+    "in_progress": ("done",),
+    "done": (),
+}
+
 
 class TicketCreate(BaseModel):
     """Input payload for creating a ticket."""

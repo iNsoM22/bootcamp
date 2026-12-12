@@ -1,4 +1,4 @@
-"""SQLite persistence layer for the Mini Ticket Tracker starter repo.
+"""SQLite persistence layer for the Mini Ticket Tracker.
 
 All SQL queries live in this file so `app/main.py` (FastAPI) and `ui/streamlit_app.py`
 (Streamlit) stay clean and never write raw SQL directly.

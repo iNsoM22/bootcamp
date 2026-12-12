@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for the Mini Ticket Tracker starter repo."""
+"""FastAPI entrypoint for the Mini Ticket Tracker."""
 
 from contextlib import asynccontextmanager
 import os
@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, status
 
 from app import db
-from app.schemas import TicketCreate, TicketOut, TicketUpdate
+from app.schemas import ALLOWED_STATUS_TRANSITIONS, TicketCreate, TicketOut, TicketUpdate
 
 # Load variables from `.env` (like DB_PATH) before calling `os.getenv(...)`.
 load_dotenv()
@@ -60,18 +60,32 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     @application.patch("/tickets/{ticket_id}", response_model=TicketOut)
     def patch_ticket(ticket_id: int, payload: TicketUpdate) -> dict:
-        """Update a ticket's status and/or priority, returning 404 if not found."""
+        """Update a ticket's status and/or priority, enforcing valid status transitions."""
+        existing = db.get_ticket(application.state.db_path, ticket_id)
+        if existing is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Ticket not found",
+            )
+
+        if payload.status is not None and payload.status != existing["status"]:
+            allowed = ALLOWED_STATUS_TRANSITIONS[existing["status"]]
+            if payload.status not in allowed:
+                allowed_text = ", ".join(allowed) if allowed else "none"
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=(
+                        f"Cannot transition ticket from '{existing['status']}' to '{payload.status}'. "
+                        f"Allowed next statuses: {allowed_text}."
+                    ),
+                )
+
         updated = db.update_ticket(
             application.state.db_path,
             ticket_id,
             status=payload.status,
             priority=payload.priority,
         )
-        if updated is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Ticket not found",
-            )
         return updated
 
     return application
