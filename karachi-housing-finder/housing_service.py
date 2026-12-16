@@ -1,9 +1,4 @@
-"""
-Take-Home Exercise Starter: Pure Pandas + NumPy + SQLite service
-================================================================
-Fill in each `# TODO` below using the hints, then verify with:
-  pytest -v week2/day2/04_takehome_karachi_housing/tests/test_housing.py
-"""
+"""Karachi Housing Finder data service: ETL pipeline, SQLite queries, and home matcher."""
 
 import json
 import sqlite3
@@ -24,6 +19,17 @@ AREA_MAP = {
 }
 
 MATCH_FEATURE_COLS = ["bedrooms", "sqft", "price_crore"]
+CLEAN_LISTING_COLS = [
+    "listing_id",
+    "title",
+    "area_id",
+    "area_name",
+    "bedrooms",
+    "baths",
+    "sqft",
+    "price_crore",
+    "year_built",
+]
 
 
 def run_housing_etl(
@@ -31,30 +37,44 @@ def run_housing_etl(
     raw_listings_df: pd.DataFrame,
     db_path: Path,
 ) -> tuple[pd.DataFrame, dict]:
-    """
-    Task 1: Build a repeatable (idempotent) ETL pipeline.
-      - Input:  untouched areas_df (6 rows) and raw_listings_df (23 rows)
-      - Output: (clean_df with 20 rows, report dict) + SQLite DB + quality_report.json
-    """
-    # TODO (Task 1): Implement cleaning + SQLite load + quality_report.json
-    # Hints:
-    #   1. Copy raw_listings_df and track report = {"raw_listings": len(raw_listings_df)}
-    #   2. Remove duplicate listing_id:
-    #        clean = clean.drop_duplicates(subset=["listing_id"])
-    #        report["duplicates_removed"] = ...
-    #   3. Normalize area_raw -> area_name using AREA_MAP, then attach area_id:
-    #        clean["area_name"] = clean["area_raw"].astype(str).str.strip().str.lower().map(AREA_MAP)
-    #        area_lookup = dict(zip(areas_df["area_name"], areas_df["area_id"]))
-    #        clean["area_id"] = clean["area_name"].map(area_lookup)
-    #   4. Drop impossible negative/zero prices (price_crore <= 0) and log report["negative_prices_dropped"]
-    #   5. Compute IQR upper limit (q1 = quantile(0.25), q3 = quantile(0.75), upper = q3 + 1.5 * (q3 - q1)),
-    #      drop rows where price_crore > upper, and log report["outlier_prices_dropped"]
-    #   6. Do NOT call blind clean.dropna()! Log report["missing_year_built_kept"] and report["clean_listings"]
-    #   7. Keep columns:
-    #        ["listing_id", "title", "area_id", "area_name", "bedrooms", "baths", "sqft", "price_crore", "year_built"]
-    #   8. Save `areas` and `listings` tables to SQLite (`if_exists="replace", index=False`)
-    #      and write `quality_report.json` in `db_path.parent`.
-    raise NotImplementedError("Task 1: Implement run_housing_etl() in housing_service.py")
+    """Run an idempotent ETL pipeline from raw DataFrames into SQLite + quality_report.json."""
+    clean = raw_listings_df.copy()
+    report: dict[str, int] = {"raw_listings": len(raw_listings_df)}
+
+    before_dedup = len(clean)
+    clean = clean.drop_duplicates(subset=["listing_id"], keep="first")
+    report["duplicates_removed"] = before_dedup - len(clean)
+
+    clean["area_name"] = (
+        clean["area_raw"].astype(str).str.strip().str.lower().map(AREA_MAP)
+    )
+    area_lookup = dict(zip(areas_df["area_name"], areas_df["area_id"]))
+    clean["area_id"] = clean["area_name"].map(area_lookup)
+
+    before_neg = len(clean)
+    clean = clean[clean["price_crore"] > 0]
+    report["negative_prices_dropped"] = before_neg - len(clean)
+
+    q1 = clean["price_crore"].quantile(0.25)
+    q3 = clean["price_crore"].quantile(0.75)
+    upper_limit = q3 + 1.5 * (q3 - q1)
+    before_outliers = len(clean)
+    clean = clean[clean["price_crore"] <= upper_limit]
+    report["outlier_prices_dropped"] = before_outliers - len(clean)
+
+    report["missing_year_built_kept"] = int(clean["year_built"].isna().sum())
+    clean = clean[CLEAN_LISTING_COLS].reset_index(drop=True)
+    report["clean_listings"] = len(clean)
+
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path) as conn:
+        areas_df.to_sql("areas", conn, if_exists="replace", index=False)
+        clean.to_sql("listings", conn, if_exists="replace", index=False)
+
+    report_path = db_path.parent / "quality_report.json"
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    return clean, report
 
 
 def query_all_listings(db_path: Path) -> pd.DataFrame:
