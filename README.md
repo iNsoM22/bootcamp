@@ -9,3 +9,4 @@ Each folder in this repository is a standalone assignment or project. Everything
 ### Projects
 
 - [`mini-ticket-tracker/`](./mini-ticket-tracker/) — Week 1, Day 2 (Class 5): Full-stack Mini Task/Ticket Tracker built with FastAPI, SQLite, Pydantic, Streamlit, and `pytest`. See [`mini-ticket-tracker/README.md`](./mini-ticket-tracker/README.md) for setup and run instructions.
+- [`karachi-housing-finder/`](./karachi-housing-finder/) — Week 2, Day 2: Karachi Housing Finder with a repeatable Pandas/SQLite ETL pipeline, parameterized SQL joins, Euclidean closest-home matcher, Streamlit UI with honest EDA charts, and `pytest` suite. See [`karachi-housing-finder/README.md`](./karachi-housing-finder/README.md) for setup and run instructions.
