@@ -143,25 +143,29 @@ def find_similar_homes(
     target_price_crore: float,
     top_n: int = 5,
 ) -> pd.DataFrame:
+    """Rank the closest matching Karachi homes by [bedrooms, sqft, price_crore].
+
+    Uses min-max scaling (0..1) and Euclidean distance converted into a 0..100% match score.
     """
-    Task 3: Rank the closest matching Karachi homes by [bedrooms, sqft, price_crore].
-    Uses min-max scaling (0..1) + Euclidean distance (`np.linalg.norm(home_vec - target_vec)`).
-    """
-    # TODO (Task 3): Implement min-max scaling + Euclidean distance matching
-    # Hints:
-    #   1. Convert MATCH_FEATURE_COLS to a 2D float NumPy array:
-    #        raw_matrix = listings_df[MATCH_FEATURE_COLS].to_numpy(dtype=np.float64)
-    #   2. Min-max scale columns to 0..1:
-    #        col_min = raw_matrix.min(axis=0)
-    #        col_max = raw_matrix.max(axis=0)
-    #        safe_span = np.where(col_max - col_min == 0, 1.0, col_max - col_min)
-    #        norm_matrix = (raw_matrix - col_min) / safe_span
-    #   3. Scale target vector with the EXACT same col_min and safe_span:
-    #        target_raw = np.array([float(target_bedrooms), float(target_sqft), float(target_price_crore)])
-    #        target_norm = (target_raw - col_min) / safe_span
-    #   4. Compute distance per home: dist = float(np.linalg.norm(norm_matrix[i] - target_norm))
-    #   5. Convert distance to 0..100% match score:
-    #        max_dist = float(np.sqrt(len(MATCH_FEATURE_COLS)))
-    #        match_pct = round(max(0.0, 1.0 - dist / max_dist) * 100, 1)
-    #   6. Attach `ranked["match_pct"] = match_scores`, sort descending, return `.head(top_n)`.
-    raise NotImplementedError("Task 3: Implement find_similar_homes() in housing_service.py")
+    ranked = listings_df.copy()
+    if ranked.empty:
+        ranked["match_pct"] = pd.Series(dtype="float64")
+        return ranked
+
+    raw_matrix = ranked[MATCH_FEATURE_COLS].to_numpy(dtype=np.float64)
+    col_min = raw_matrix.min(axis=0)
+    col_max = raw_matrix.max(axis=0)
+    safe_span = np.where(col_max - col_min == 0, 1.0, col_max - col_min)
+
+    norm_matrix = (raw_matrix - col_min) / safe_span
+    target_raw = np.array(
+        [float(target_bedrooms), float(target_sqft), float(target_price_crore)],
+        dtype=np.float64,
+    )
+    target_norm = (target_raw - col_min) / safe_span
+
+    distances = np.linalg.norm(norm_matrix - target_norm, axis=1)
+    max_dist = float(np.sqrt(len(MATCH_FEATURE_COLS)))
+    ranked["match_pct"] = np.round(np.clip(1.0 - distances / max_dist, 0.0, 1.0) * 100.0, 1)
+
+    return ranked.sort_values("match_pct", ascending=False).head(top_n).reset_index(drop=True)
