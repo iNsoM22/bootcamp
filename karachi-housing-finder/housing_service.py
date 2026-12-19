@@ -136,6 +136,15 @@ def query_empty_areas(db_path: Path) -> pd.DataFrame:
     return _run_query(db_path, sql)
 
 
+PKR_PER_CRORE = 10_000_000
+
+
+def _compute_price_per_sqft(df: pd.DataFrame) -> pd.Series:
+    """Calculate derived PKR price per sq ft (`price_crore * 10_000_000 / sqft`)."""
+    safe_sqft = df["sqft"].replace(0, np.nan)
+    return (df["price_crore"] * PKR_PER_CRORE / safe_sqft).round(2)
+
+
 def find_similar_homes(
     listings_df: pd.DataFrame,
     target_bedrooms: int,
@@ -145,10 +154,12 @@ def find_similar_homes(
 ) -> pd.DataFrame:
     """Rank the closest matching Karachi homes by [bedrooms, sqft, price_crore].
 
-    Uses min-max scaling (0..1) and Euclidean distance converted into a 0..100% match score.
+    Uses min-max scaling (0..1) and Euclidean distance converted into a 0..100% match score,
+    and attaches the derived `price_per_sqft` comparison column.
     """
     ranked = listings_df.copy()
     if ranked.empty:
+        ranked["price_per_sqft"] = pd.Series(dtype="float64")
         ranked["match_pct"] = pd.Series(dtype="float64")
         return ranked
 
@@ -166,6 +177,7 @@ def find_similar_homes(
 
     distances = np.linalg.norm(norm_matrix - target_norm, axis=1)
     max_dist = float(np.sqrt(len(MATCH_FEATURE_COLS)))
+    ranked["price_per_sqft"] = _compute_price_per_sqft(ranked)
     ranked["match_pct"] = np.round(np.clip(1.0 - distances / max_dist, 0.0, 1.0) * 100.0, 1)
 
     return ranked.sort_values("match_pct", ascending=False).head(top_n).reset_index(drop=True)

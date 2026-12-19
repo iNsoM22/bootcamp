@@ -13,7 +13,7 @@ A data-cleaning pipeline, SQLite analytics layer, closest-home matcher, and Stre
   - `query_area_summary`: `GROUP BY` with parameterized `HAVING COUNT(l.listing_id) >= ?`.
   - `query_empty_areas`: `LEFT JOIN ... WHERE l.listing_id IS NULL` (identifies `Bahria Town`).
 - **Closest Home Matcher** (`housing_service.py` -> `find_similar_homes`)
-  - Min-max scales `bedrooms`, `sqft`, and `price_crore` onto `0..1`, applies the same scale to the buyer's target specs, and ranks top matches by Euclidean distance converted to a `0–100%` `match_pct`.
+  - Min-max scales `bedrooms`, `sqft`, and `price_crore` onto `0..1`, applies the same scale to the buyer's target specs, ranks top matches by Euclidean distance converted to a `0–100%` `match_pct`, and includes a derived `price_per_sqft` (`price_crore * 10_000_000 / sqft`) column.
 - **Streamlit UI & Honest Charts** (`app.py`)
   - Interactive home matcher, SQL neighborhood explorer, ETL audit view, and 3 honest charts (median price by neighborhood, median price by bedrooms, and `sqft` vs `price_crore` scatter plot) with zero-baseline y-axes, bar labels, and plain-English "How to read" captions.
 
@@ -48,4 +48,4 @@ Open `http://localhost:8501` in your browser.
 pytest -v
 ```
 
-All 3 tests in `tests/test_housing.py` use pytest's `tmp_path` fixture (configured via `pytest.ini`) and verify ETL idempotency/quality reporting, SQLite joins/`HAVING`/empty areas, and the Euclidean home matcher.
+All 4 tests in `tests/test_housing.py` use pytest's `tmp_path` fixture (configured via `pytest.ini`) and verify ETL idempotency/quality reporting, SQLite joins/`HAVING`/empty areas, the Euclidean home matcher, and `price_per_sqft` calculation.

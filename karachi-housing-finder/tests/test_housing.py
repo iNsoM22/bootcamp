@@ -66,3 +66,18 @@ def test_similar_homes_matcher(tmp_path: Path) -> None:
     # Closest homes to (3 bed, 1800 sqft, 3.8 Cr) should be H108 (3, 1750, 3.9) and H109 (3, 1800, 3.6)
     assert set(matches["listing_id"].head(2)) == {"H108", "H109"}
     assert matches["match_pct"].iloc[0] >= 95.0
+
+
+def test_similar_homes_includes_price_per_sqft(tmp_path: Path) -> None:
+    areas_df = pd.read_csv(RAW_DIR / "areas.csv")
+    raw_listings_df = pd.read_csv(RAW_DIR / "listings_raw.csv")
+    db_path = tmp_path / "karachi_housing.db"
+    run_housing_etl(areas_df, raw_listings_df, db_path)
+
+    all_listings = query_all_listings(db_path)
+    matches = find_similar_homes(all_listings, target_bedrooms=3, target_sqft=1800, target_price_crore=3.6, top_n=3)
+
+    assert "price_per_sqft" in matches.columns
+    for _, row in matches.iterrows():
+        expected = round(row["price_crore"] * 10_000_000 / row["sqft"], 2)
+        assert row["price_per_sqft"] == expected
