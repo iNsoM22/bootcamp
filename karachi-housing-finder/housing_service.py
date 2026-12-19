@@ -19,6 +19,7 @@ AREA_MAP = {
 }
 
 MATCH_FEATURE_COLS = ["bedrooms", "sqft", "price_crore"]
+PKR_PER_CRORE = 10_000_000
 CLEAN_LISTING_COLS = [
     "listing_id",
     "title",
@@ -134,9 +135,6 @@ def query_empty_areas(db_path: Path) -> pd.DataFrame:
         ORDER BY a.area_id ASC
     """
     return _run_query(db_path, sql)
-
-
-PKR_PER_CRORE = 10_000_000
 
 
 def _compute_price_per_sqft(df: pd.DataFrame) -> pd.Series:

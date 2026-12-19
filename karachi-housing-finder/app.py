@@ -126,7 +126,17 @@ if active_view == "1. Find Similar Homes (Matcher)":
         target_price_crore=target_price,
         top_n=5,
     )
-    st.dataframe(matches_df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        matches_df,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "price_per_sqft": st.column_config.NumberColumn(
+                "Price per Sq Ft (PKR)",
+                format="%,.2f",
+            ),
+        },
+    )
 
 elif active_view == "2. Neighborhood SQL Explorer":
     st.subheader("SQLite Joins & `HAVING`")
