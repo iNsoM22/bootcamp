@@ -48,4 +48,6 @@ Open `http://localhost:8501` in your browser.
 pytest -v
 ```
 
+![pytest verification](./assets/pytest_demo.gif)
+
 All 4 tests in `tests/test_housing.py` use pytest's `tmp_path` fixture (configured via `pytest.ini`) and verify ETL idempotency/quality reporting, SQLite joins/`HAVING`/empty areas, the Euclidean home matcher, and `price_per_sqft` calculation.
